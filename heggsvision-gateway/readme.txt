@@ -1,0 +1,46 @@
+=== heggsvision Gateway ===
+Contributors: heggsvision
+Tags: woocommerce, payment-gateway, heggsvision
+Requires at least: 6.0
+Tested up to: 6.6
+Requires PHP: 7.4
+Stable tag: 0.1.3
+License: GPLv2 or later
+WC requires at least: 8.0
+WC tested up to: 9.6
+
+Accept payments through heggsvision in your WooCommerce store.
+
+== Description ==
+
+heggsvision Gateway connects WooCommerce checkout to the heggsvision payment orchestration backend.
+The store sends orders only to heggsvision. Provider selection and payment routing happen on the heggsvision backend.
+
+== Configuration ==
+
+WooCommerce → Settings → Payments → heggsvision
+
+* API endpoint: https://heggsvision.uk/api/v1/feed
+* Merchant API key: issued in the heggsvision admin
+* Webhook signing secret: issued in the heggsvision admin
+* Webhook URL: https://your-shop.example/wc-api/heggsvision_webhook
+
+== Status flow ==
+
+WooCommerce pending → on-hold → processing/completed or failed.
+
+== Changelog ==
+
+= 0.1.3 =
+Adds secure update discovery through the official public heggsvision GitHub release channel.
+
+= 0.1.2 =
+Requires exact WooCommerce and heggsvision order matching for signed returns and webhooks.
+Supports backend-selected HTTPS checkout domains with single-use payment routes.
+Includes refund and chargeback status handling in the packaged plugin.
+
+= 0.1.1 =
+Adds WooCommerce compatibility headers and merchant withdrawal request support.
+
+= 0.1.0 =
+Initial heggsvision gateway.
