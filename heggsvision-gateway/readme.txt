@@ -4,7 +4,7 @@ Tags: woocommerce, payment-gateway, heggsvision
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 0.1.3
+Stable tag: 0.1.4
 License: GPLv2 or later
 WC requires at least: 8.0
 WC tested up to: 9.6
@@ -30,6 +30,10 @@ WooCommerce → Settings → Payments → heggsvision
 WooCommerce pending → on-hold → processing/completed or failed.
 
 == Changelog ==
+
+= 0.1.4 =
+Verifies the platform webhook signature before parsing or looking up a WooCommerce order.
+Restricts payment redirects to approved heggsvision checkout hosts.
 
 = 0.1.3 =
 Adds secure update discovery through the official public heggsvision GitHub release channel.

@@ -324,17 +324,13 @@ class WC_Gateway_Heggsvision extends WC_Payment_Gateway
             return false;
         }
 
-        // Checkout domains are selected by the heggsvision backend. Restrict
-        // dynamic hosts to the platform's single-use 256-bit payment route.
-        if (is_string($path) && preg_match('#^/api/pay/[a-f0-9]{64}/?$#i', $path) === 1) {
-            return true;
-        }
-
         $allowed = apply_filters('heggsvision_gateway_allowed_payment_hosts', [
             'heggsvision.uk',
             'www.heggsvision.uk',
         ]);
 
-        return in_array(strtolower((string) $host), array_map('strtolower', $allowed), true);
+        return is_string($path)
+            && preg_match('#^/api/pay/[a-f0-9]{64}/?$#i', $path) === 1
+            && in_array(strtolower((string) $host), array_map('strtolower', $allowed), true);
     }
 }

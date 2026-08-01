@@ -14,6 +14,12 @@ class Heggsvision_Webhook_Handler
     public function handle(): void
     {
         $raw_body = (string) file_get_contents('php://input');
+        $gateway = $this->get_gateway();
+        if (!$gateway || !$this->verify_signature($raw_body, $gateway)) {
+            Heggsvision_Logger::error('Webhook rejected: invalid signature.');
+            $this->respond(['error' => 'Invalid signature'], 401);
+        }
+
         $payload = json_decode($raw_body, true);
 
         if (!is_array($payload) || empty($payload['order_id'])) {
@@ -23,13 +29,6 @@ class Heggsvision_Webhook_Handler
         $order = wc_get_order(absint($payload['order_id']));
         if (!$order) {
             $this->respond(['error' => 'Order not found'], 404);
-        }
-
-        $gateway = $this->get_gateway();
-        if (!$gateway || !$this->verify_signature($raw_body, $gateway)) {
-            $order->add_order_note('heggsvision webhook rejected: invalid signature.');
-            Heggsvision_Logger::error('Webhook rejected: invalid signature.', ['order_id' => $order->get_id()]);
-            $this->respond(['error' => 'Invalid signature'], 401);
         }
 
         if ($order->get_payment_method() !== $gateway->id) {
