@@ -9,10 +9,85 @@ final class Heggsvision_Updater
     private const ASSET_NAME = 'heggsvision-gateway.zip';
     private const CACHE_KEY = 'heggsvision_gateway_release';
 
+    private const SUMS_NAME = 'SHA256SUMS';
+
     public static function init(): void
     {
         add_filter('update_plugins_github.com', [self::class, 'check_update'], 10, 4);
         add_filter('plugins_api', [self::class, 'plugin_information'], 20, 3);
+        add_filter('upgrader_pre_download', [self::class, 'verified_download'], 10, 3);
+    }
+
+    /**
+     * Downloads our own release asset and refuses to install it unless its
+     * SHA-256 matches the SHA256SUMS published alongside it. Without this the
+     * updater installs whatever the release URL happens to serve, so anyone who
+     * gained control of the release channel could push arbitrary PHP to every
+     * merchant store. Returns false for any package that is not ours so other
+     * plugins keep their normal download path.
+     */
+    public static function verified_download($reply, $package, $upgrader)
+    {
+        if ($reply !== false || !is_string($package)) {
+            return $reply;
+        }
+
+        $prefix = self::REPOSITORY_URL . '/releases/download/';
+        if (strpos($package, $prefix) !== 0) {
+            return $reply;
+        }
+
+        $release = self::get_release();
+        if (!$release || !isset($release['sums_url']) || $release['sums_url'] === '') {
+            return new WP_Error(
+                'heggsvision_missing_checksums',
+                __('heggsvision update aborted: the release does not publish a SHA256SUMS file.', 'heggsvision-gateway')
+            );
+        }
+
+        $expected = self::expected_checksum((string) $release['sums_url']);
+        if ($expected === '') {
+            return new WP_Error(
+                'heggsvision_missing_checksums',
+                __('heggsvision update aborted: could not read the published checksum.', 'heggsvision-gateway')
+            );
+        }
+
+        $file = download_url($package);
+        if (is_wp_error($file)) {
+            return $file;
+        }
+
+        $actual = hash_file('sha256', $file);
+        if (!is_string($actual) || !hash_equals($expected, strtolower($actual))) {
+            @unlink($file);
+            return new WP_Error(
+                'heggsvision_checksum_mismatch',
+                __('heggsvision update aborted: the downloaded package does not match its published checksum.', 'heggsvision-gateway')
+            );
+        }
+
+        return $file;
+    }
+
+    private static function expected_checksum(string $sumsUrl): string
+    {
+        $response = wp_remote_get($sumsUrl, [
+            'timeout' => 10,
+            'headers' => ['User-Agent' => 'heggsvision-gateway/' . HEGGSVISION_GATEWAY_VERSION],
+        ]);
+
+        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+            return '';
+        }
+
+        foreach (preg_split('/\R/', (string) wp_remote_retrieve_body($response)) as $line) {
+            if (preg_match('/^([a-f0-9]{64})\s+\*?' . preg_quote(self::ASSET_NAME, '/') . '$/i', trim($line), $matches) === 1) {
+                return strtolower($matches[1]);
+            }
+        }
+
+        return '';
     }
 
     public static function check_update($update, array $plugin_data, string $plugin_file, array $locales)
@@ -98,20 +173,28 @@ final class Heggsvision_Updater
         }
 
         $package = '';
+        $sumsUrl = '';
         foreach ($payload['assets'] as $asset) {
-            if (($asset['name'] ?? '') === self::ASSET_NAME) {
+            $name = $asset['name'] ?? '';
+            if ($name === self::ASSET_NAME) {
                 $package = (string) ($asset['browser_download_url'] ?? '');
-                break;
+            } elseif ($name === self::SUMS_NAME) {
+                $sumsUrl = (string) ($asset['browser_download_url'] ?? '');
             }
         }
 
-        if (!$package || strpos($package, 'https://github.com/propafinder/heggsvision-gateway-release/releases/download/') !== 0) {
+        $downloadPrefix = self::REPOSITORY_URL . '/releases/download/';
+        if (!$package || strpos($package, $downloadPrefix) !== 0) {
             return null;
+        }
+        if ($sumsUrl !== '' && strpos($sumsUrl, $downloadPrefix) !== 0) {
+            $sumsUrl = '';
         }
 
         $release = [
             'version' => ltrim((string) $payload['tag_name'], 'vV'),
             'package' => $package,
+            'sums_url' => $sumsUrl,
             'published_at' => (string) ($payload['published_at'] ?? ''),
             'notes' => (string) ($payload['body'] ?? ''),
         ];

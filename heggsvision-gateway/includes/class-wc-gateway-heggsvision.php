@@ -137,6 +137,8 @@ class WC_Gateway_Heggsvision extends WC_Payment_Gateway
                 (string) $this->get_option('api_key')
             );
             $client->request_withdrawal($wallet_address);
+            // The cached status now reflects a stale "no open request" state.
+            delete_transient(self::WITHDRAWAL_STATUS_TRANSIENT);
             WC_Admin_Settings::add_message(__('heggsvision withdrawal request sent to platform admin.', 'heggsvision-gateway'));
         } catch (Throwable $exception) {
             WC_Admin_Settings::add_error(sprintf(
@@ -150,22 +152,45 @@ class WC_Gateway_Heggsvision extends WC_Payment_Gateway
         exit;
     }
 
+    private const WITHDRAWAL_STATUS_TRANSIENT = 'heggsvision_withdrawal_status';
+
+    /**
+     * The settings screen renders this field on every load and on every save.
+     * Calling the platform inline meant a slow or unreachable API blocked the
+     * whole WooCommerce payments page for up to the 30s request timeout, so the
+     * result is cached briefly and refreshed after a withdrawal is requested.
+     */
+    private function withdrawal_status(): array
+    {
+        if ((string) $this->get_option('api_key') === '') {
+            return ['status' => null, 'error' => ''];
+        }
+
+        $cached = get_transient(self::WITHDRAWAL_STATUS_TRANSIENT);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        try {
+            $client = new Heggsvision_API_Client(
+                (string) $this->get_option('api_base_url'),
+                (string) $this->get_option('api_key')
+            );
+            $result = ['status' => $client->get_withdrawal_status(), 'error' => ''];
+        } catch (Throwable $exception) {
+            $result = ['status' => null, 'error' => $exception->getMessage()];
+        }
+
+        set_transient(self::WITHDRAWAL_STATUS_TRANSIENT, $result, 5 * MINUTE_IN_SECONDS);
+
+        return $result;
+    }
+
     public function generate_withdrawal_html($key, $data): string
     {
-        $status = null;
-        $error = '';
-
-        if ((string) $this->get_option('api_key') !== '') {
-            try {
-                $client = new Heggsvision_API_Client(
-                    (string) $this->get_option('api_base_url'),
-                    (string) $this->get_option('api_key')
-                );
-                $status = $client->get_withdrawal_status();
-            } catch (Throwable $exception) {
-                $error = $exception->getMessage();
-            }
-        }
+        $resolved = $this->withdrawal_status();
+        $status = $resolved['status'];
+        $error = (string) $resolved['error'];
 
         $eligible = is_array($status) && !empty($status['eligible']);
         $currency = is_array($status) && !empty($status['currency']) ? (string) $status['currency'] : get_woocommerce_currency();
@@ -304,17 +329,6 @@ class WC_Gateway_Heggsvision extends WC_Payment_Gateway
         }
     }
 
-    private function verify_signature(string $payload, string $signature): bool
-    {
-        $secret = (string) $this->get_option('webhook_secret');
-        if ($secret === '') {
-            return false;
-        }
-
-        $expected = hash_hmac('sha256', $payload, $secret);
-        return hash_equals($expected, $signature);
-    }
-
     private function is_trusted_payment_url(string $url): bool
     {
         $host = wp_parse_url($url, PHP_URL_HOST);
@@ -324,10 +338,22 @@ class WC_Gateway_Heggsvision extends WC_Payment_Gateway
             return false;
         }
 
-        $allowed = apply_filters('heggsvision_gateway_allowed_payment_hosts', [
+        $allowed = [
             'heggsvision.uk',
             'www.heggsvision.uk',
-        ]);
+        ];
+
+        // The platform can route checkout to another approved hostname, in
+        // which case a hard-coded list would reject a legitimate redirect and
+        // break payments on that store. The API endpoint is set by the store
+        // admin in the gateway settings, so its host is a trusted value and is
+        // accepted alongside the defaults.
+        $api_host = wp_parse_url((string) $this->get_option('api_base_url'), PHP_URL_HOST);
+        if (is_string($api_host) && $api_host !== '') {
+            $allowed[] = $api_host;
+        }
+
+        $allowed = apply_filters('heggsvision_gateway_allowed_payment_hosts', $allowed);
 
         return is_string($path)
             && preg_match('#^/api/pay/[a-f0-9]{64}/?$#i', $path) === 1

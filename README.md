@@ -11,4 +11,6 @@ Official release channel for the heggsvision WooCommerce payment gateway.
 
 Version 0.1.3 introduces the built-in release updater. Stores running an older version must install 0.1.3 manually once; later releases will appear in the standard WordPress plugin updater.
 
+From 0.1.5 the updater verifies the SHA-256 checksum of the downloaded package against the `SHA256SUMS` asset published with each release and refuses to install a package that does not match.
+
 No payment-provider credentials or platform secrets are included in this repository.
