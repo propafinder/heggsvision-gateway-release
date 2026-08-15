@@ -14,5 +14,6 @@ Version 0.1.3 introduces the built-in release updater. Stores running an older v
 From 0.1.5 the updater verifies the SHA-256 checksum of the downloaded package against the `SHA256SUMS` asset published with each release and refuses to install a package that does not match.
 
 Version 0.1.6 adds a configurable **Order button text** field under **WooCommerce > Settings > Payments > heggsvision**.
+Version 0.1.7 makes WordPress' **Check again** action bypass the plugin's private release cache.
 
 No payment-provider credentials or platform secrets are included in this repository.

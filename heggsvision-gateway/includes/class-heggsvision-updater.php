@@ -13,9 +13,26 @@ final class Heggsvision_Updater
 
     public static function init(): void
     {
+        add_action('admin_init', [self::class, 'maybe_clear_release_cache']);
         add_filter('update_plugins_github.com', [self::class, 'check_update'], 10, 4);
         add_filter('plugins_api', [self::class, 'plugin_information'], 20, 3);
         add_filter('upgrader_pre_download', [self::class, 'verified_download'], 10, 3);
+    }
+
+    /**
+     * WordPress' "Check again" action clears its own update transient, but not
+     * a plugin's private release cache. Honour that explicit refresh so a newly
+     * published release appears immediately instead of remaining hidden.
+     */
+    public static function maybe_clear_release_cache(): void
+    {
+        if (!current_user_can('update_plugins')) {
+            return;
+        }
+
+        if (isset($_GET['force-check']) && (string) $_GET['force-check'] === '1') {
+            delete_site_transient(self::CACHE_KEY);
+        }
     }
 
     /**
@@ -199,7 +216,7 @@ final class Heggsvision_Updater
             'notes' => (string) ($payload['body'] ?? ''),
         ];
 
-        set_site_transient(self::CACHE_KEY, $release, 6 * HOUR_IN_SECONDS);
+        set_site_transient(self::CACHE_KEY, $release, 15 * MINUTE_IN_SECONDS);
         return $release;
     }
 }

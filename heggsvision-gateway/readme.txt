@@ -4,7 +4,7 @@ Tags: woocommerce, payment-gateway, heggsvision
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 0.1.6
+Stable tag: 0.1.7
 License: GPLv2 or later
 WC requires at least: 8.0
 WC tested up to: 9.6
@@ -30,6 +30,9 @@ WooCommerce → Settings → Payments → heggsvision
 WooCommerce pending → on-hold → processing/completed or failed.
 
 == Changelog ==
+
+= 0.1.7 =
+Makes WordPress "Check again" refresh the GitHub release immediately and reduces the private update cache to 15 minutes.
 
 = 0.1.6 =
 Adds a configurable WooCommerce order button label while preserving the existing gateway, order, return, and webhook behaviour.
