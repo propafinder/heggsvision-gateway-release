@@ -13,14 +13,16 @@ class WC_Gateway_Heggsvision extends WC_Payment_Gateway
         $this->method_description = 'Accept payments through heggsvision.';
         $this->has_fields = false;
         $this->supports = ['products'];
-        $this->order_button_text = __('Pay with heggsvision', 'heggsvision-gateway');
-
         $this->init_form_fields();
         $this->init_settings();
 
         $this->title = $this->get_option('title', 'heggsvision');
         $this->description = $this->get_option('description', 'Pay securely with heggsvision.');
         $this->enabled = $this->get_option('enabled', 'no');
+        $order_button_text = trim((string) $this->get_option('order_button_text', ''));
+        $this->order_button_text = $order_button_text !== ''
+            ? $order_button_text
+            : __('Pay with heggsvision', 'heggsvision-gateway');
 
         add_action('woocommerce_update_options_payment_gateways_' . $this->id, [$this, 'process_admin_options']);
         add_action('template_redirect', [$this, 'handle_browser_return']);
@@ -45,6 +47,13 @@ class WC_Gateway_Heggsvision extends WC_Payment_Gateway
                 'title' => 'Checkout description',
                 'type' => 'textarea',
                 'default' => 'Pay securely with heggsvision.',
+            ],
+            'order_button_text' => [
+                'title' => 'Order button text',
+                'type' => 'text',
+                'default' => 'Pay with heggsvision',
+                'description' => 'Text shown on the WooCommerce place-order button when this payment method is selected.',
+                'desc_tip' => true,
             ],
             'api_base_url' => [
                 'title' => 'heggsvision API endpoint',

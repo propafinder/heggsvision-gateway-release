@@ -2,7 +2,7 @@
 /**
  * Plugin Name: heggsvision Gateway for WooCommerce
  * Description: WooCommerce payment gateway that routes orders through heggsvision.
- * Version: 0.1.5
+ * Version: 0.1.6
  * Author: heggsvision
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('HEGGSVISION_GATEWAY_VERSION', '0.1.5');
+define('HEGGSVISION_GATEWAY_VERSION', '0.1.6');
 define('HEGGSVISION_GATEWAY_FILE', __FILE__);
 define('HEGGSVISION_GATEWAY_PATH', plugin_dir_path(__FILE__));
 define('HEGGSVISION_GATEWAY_URL', plugin_dir_url(__FILE__));
